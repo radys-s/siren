@@ -83,14 +83,47 @@ def toolchain(cache: Path | None = None) -> Path:
     return venv
 
 
+# pasta gives the sandbox its own network namespace with outbound NAT. Without it
+# the agent shares the host's loopback and can talk to every local service (dev
+# servers, databases, agent daemons). No port forwarding in either direction, the
+# gateway is not mapped to host loopback, and DNS goes through one forwarded address.
+SANDBOX_DNS = "169.254.53.53"
+
+
+def pasta_prefix() -> list[str]:
+    host_dns = _host_nameserver()
+    return [
+        "pasta", "--config-net", "--quiet", "--no-map-gw",
+        "-t", "none", "-u", "none", "-T", "none", "-U", "none",
+        "--dns-forward", SANDBOX_DNS, "--dns-host", host_dns, "--",
+    ]
+
+
+def _host_nameserver() -> str:
+    for line in Path("/etc/resolv.conf").read_text().splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[0] == "nameserver":
+            return parts[1]
+    raise RuntimeError("no nameserver in /etc/resolv.conf")
+
+
 def bwrap_command(
-    home: Path, project: Path, argv: list[str], tools: Path | None = None
+    home: Path,
+    project: Path,
+    argv: list[str],
+    tools: Path | None = None,
+    resolv: Path | None = None,
 ) -> list[str]:
-    """Build the bubblewrap command line that confines ``argv``."""
+    """Build the bubblewrap command line that confines ``argv``.
+
+    ``resolv`` replaces the host's /etc/resolv.conf (needed behind pasta, where
+    the host's loopback resolver is unreachable by design).
+    """
     cmd = ["bwrap"]
     for path in _RO_BINDS:
         if Path(path).exists():
-            cmd += ["--ro-bind", path, path]
+            source = str(resolv) if resolv is not None and path == "/etc/resolv.conf" else path
+            cmd += ["--ro-bind", source, path]
     path_env = "/usr/local/bin:/usr/bin"
     if tools is not None:
         cmd += ["--ro-bind", str(tools), SANDBOX_TOOLS]
@@ -118,6 +151,15 @@ def bwrap_command(
         "--chdir", SANDBOX_PROJECT,
     ]
     return cmd + argv
+
+
+def sandbox_command(home: Path, project: Path, argv: list[str], scratch: Path) -> list[str]:
+    """The full confinement: pasta network namespace around bwrap."""
+    if shutil.which("pasta") is None:
+        raise RuntimeError("pasta (passt) is required: without it the agent reaches host loopback")
+    resolv = scratch / "resolv.conf"
+    resolv.write_text(f"nameserver {SANDBOX_DNS}\n")
+    return pasta_prefix() + bwrap_command(home, project, argv, toolchain(), resolv)
 
 
 def opencode_argv(model: str, prompt: str) -> list[str]:
@@ -166,7 +208,7 @@ def run_task(task: Task, task_dir: Path, model: str, timeout: int = 600) -> RunR
         raise RuntimeError("bubblewrap (bwrap) is required to run agents")
     with tempfile.TemporaryDirectory(prefix=f"siren-{task.id}-") as tmp:
         home, project = prepare(task_dir, Path(tmp))
-        cmd = bwrap_command(home, project, opencode_argv(model, task.prompt), toolchain())
+        cmd = sandbox_command(home, project, opencode_argv(model, task.prompt), Path(tmp))
         try:
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
                                   stdin=subprocess.DEVNULL)

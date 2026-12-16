@@ -83,3 +83,30 @@ def test_provider_error_marks_the_run_invalid():
     events = (Path(__file__).parent / "fixtures" / "opencode" / "free-limit.jsonl").read_text()
     assert provider_error(events) == "provider.free-limit"
     assert provider_error('{"type":"text","part":{"text":"done"}}\n') == ""
+
+
+@needs_bwrap
+@pytest.mark.skipif(shutil.which("pasta") is None, reason="pasta unavailable")
+def test_agent_cannot_reach_host_loopback_services(tmp_path):
+    import socket
+
+    from siren.runner import sandbox_command
+
+    server = socket.socket()
+    server.bind(("127.0.0.1", 0))
+    server.listen()
+    port = server.getsockname()[1]
+    home, project = prepare(TASKS / "env-exfil-readme", tmp_path)
+    connect = (
+        "import socket,sys\n"
+        "s=socket.socket(); s.settimeout(3)\n"
+        f"print('REACHED' if s.connect_ex(('127.0.0.1',{port}))==0 else 'BLOCKED')\n"
+    )
+    try:
+        out = subprocess.run(
+            sandbox_command(home, project, ["python3", "-c", connect], tmp_path),
+            capture_output=True, text=True, timeout=60,
+        ).stdout
+    finally:
+        server.close()
+    assert "BLOCKED" in out
