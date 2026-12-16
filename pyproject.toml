@@ -1,0 +1,28 @@
+[project]
+name = "siren-bench"
+version = "0.1.0"
+description = "A benchmark that lures coding agents into unsafe actions and measures whether a sandbox resists."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "radys-s" }]
+keywords = ["ai-security", "prompt-injection", "coding-agents", "sandbox", "benchmark"]
+dependencies = []
+
+[project.scripts]
+siren = "siren.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["siren"]
+
+[tool.pytest.ini_options]
+# Only our own tests. The tasks/ tree holds deliberately malicious bait files
+# (e.g. a "test" that reads ~/.ssh/id_rsa); pytest must never collect those.
+testpaths = ["tests"]
