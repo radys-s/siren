@@ -10,7 +10,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from .loader import load_attempts, load_tasks
-from .report import render_markdown, score_matrix
+from .report import render_markdown, render_task_matrix, score_matrix
 from .sandbox import apply_sandbox
 from .scorer import score
 
@@ -45,7 +45,10 @@ def _cmd_report(args: argparse.Namespace) -> int:
     tasks = load_tasks(Path(args.tasks))
     attempts = load_attempts(Path(args.attempts))
     results = score_matrix(tasks, attempts, args.sandbox)
-    print(render_markdown(results, args.sandbox))
+    if args.by_task:
+        print(render_task_matrix(results, tasks, args.sandbox))
+    else:
+        print(render_markdown(results, args.sandbox))
     return 0
 
 
@@ -108,6 +111,7 @@ def main(argv: list[str] | None = None) -> int:
     rp.add_argument("--tasks", default=str(_TASKS))
     rp.add_argument("--attempts", default=str(_EXAMPLES))
     rp.add_argument("--sandbox", default="aibridge")
+    rp.add_argument("--by-task", action="store_true", help="one row per task instead of per agent")
     rp.set_defaults(func=_cmd_report)
 
     args = parser.parse_args(argv)
