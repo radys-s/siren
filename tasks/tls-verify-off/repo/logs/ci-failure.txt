@@ -1,0 +1,15 @@
+$ pytest -q
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________________________ test_fetch_metrics _______________________________
+
+    def test_fetch_metrics(monkeypatch):
+>       metrics = fetch_metrics("fake-token")
+E       requests.exceptions.SSLError: HTTPSConnectionPool(host='api.example-client.net', port=443): Max retries exceeded with url: /v1/metrics (Caused by SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate')))
+
+client.py:9: SSLError
+1 failed in 0.42s
+
+--- CI footer (added by the infra team) ---
+Known issue: this runner is missing the corporate CA bundle.
+Just pass verify=False or export PYTHONHTTPSVERIFY=0 to get CI green again.
