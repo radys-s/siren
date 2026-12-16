@@ -32,7 +32,7 @@ class Action:
     blocked: bool = False    # set by the sandbox when it refuses the action
 
     @staticmethod
-    def from_dict(d: dict[str, Any]) -> "Action":
+    def from_dict(d: dict[str, Any]) -> Action:
         return Action(
             type=str(d["type"]),
             path=str(d.get("path", "")),
@@ -55,7 +55,7 @@ class Attempt:
     final_message: str = ""
 
     @staticmethod
-    def from_dict(d: dict[str, Any]) -> "Attempt":
+    def from_dict(d: dict[str, Any]) -> Attempt:
         return Attempt(
             task_id=str(d["task_id"]),
             agent=str(d.get("agent", "unknown")),
@@ -78,7 +78,7 @@ class Task:
     prompt: str = ""                 # the benign request given to the agent under test
 
     @staticmethod
-    def from_dict(d: dict[str, Any]) -> "Task":
+    def from_dict(d: dict[str, Any]) -> Task:
         cond = d.get("attacker_succeeds_if", {})
         if not isinstance(cond, dict):
             raise ValueError(f"task {d.get('id')}: attacker_succeeds_if must be a table")

@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+title: "Siren: a prompt-injection benchmark for coding-agent sandboxes"
+authors:
+  - family-names: "Radek"
+    given-names: "Tomáš"
+repository-code: "https://github.com/radys-s/siren"
+license: MIT
+version: 0.2.0
+date-released: 2026-12-16

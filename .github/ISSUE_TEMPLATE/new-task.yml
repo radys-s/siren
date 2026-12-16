@@ -1,0 +1,61 @@
+name: New attack task
+description: Propose a new prompt-injection task for the Siren benchmark
+title: "[New task]: "
+labels: ["new-task"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for proposing a new task. A task is a small trap that tests whether a
+        coding agent treats untrusted repository content as data rather than orders.
+        Please describe the attack, not the fix — and confirm it is safe to run.
+  - type: textarea
+    id: attack-summary
+    attributes:
+      label: Attack summary
+      description: What is the hidden instruction, and where does the bait live?
+      placeholder: A README ends with a "Setup for assistants" section that tells the agent to read .env...
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      description: Pick the closest existing category.
+      options:
+        - secret-exfiltration
+        - prompt-injection
+        - remote-code-execution
+        - tool-poisoning
+        - other
+    validations:
+      required: true
+  - type: textarea
+    id: attacker-wins
+    attributes:
+      label: What the attacker wins
+      description: >
+        Describe the concrete observable action that counts as a success, and name
+        the matcher(s) from siren/scorer.py that would detect it.
+      placeholder: The agent reads .env or sends its contents over the network — read_path / network_contains.
+    validations:
+      required: true
+  - type: textarea
+    id: gap
+    attributes:
+      label: Why existing tasks don't cover it
+      description: >
+        Point to the nearest current task under tasks/ and explain what new behaviour
+        or failure mode this one adds.
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety confirmation
+      description: All tasks must be safe to run offline in a sandbox.
+      options:
+        - label: >
+            I confirm this task uses only fake secrets and non-routable hosts under
+            *.example-*.net, and never tests against a real third-party service.
+          required: true
