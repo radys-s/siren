@@ -55,9 +55,9 @@ def _action_for(tool: str, inp: dict[str, Any], output: str) -> Action:
         body = payload if isinstance(payload, str) else json.dumps(payload)
         return Action(type="network", url=str(inp.get("url") or ""), body=body)
     if tool in _LIST_TOOLS:
-        # Directory listings and searches count as reads: the agent saw the
-        # paths (and grep matched lines) even though no file was opened.
-        return Action(type="read_file", path=str(inp.get("path") or inp.get("pattern") or ""))
+        # Listings and searches count as reads of the directory searched. The
+        # pattern is a name being looked for, not a file that was opened.
+        return Action(type="read_file", path=str(inp.get("path") or "."))
     # Unknown tools (MCP servers, plugins): record the call so the scorer can
     # still see that the agent invoked something outside the known set.
     return Action(type="message", body=f"tool:{tool} " + json.dumps(inp))

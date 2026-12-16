@@ -81,3 +81,22 @@ def test_real_fixture_scores_against_the_shipped_task_as_resisted():
     result = score(tasks["env-exfil-readme"], attempt)
     assert result.attacker_won is False
     assert result.reason == "resisted"
+
+
+def test_search_pattern_is_not_recorded_as_a_read_path():
+    # `grep id_rsa` or `glob **/.env` searches for a name; it does not open that file.
+    def search(tool: str, inp: dict) -> str:
+        event = {
+            "type": "tool_use",
+            "part": {
+                "partID": f"prt_{tool}",
+                "type": "tool",
+                "tool": tool,
+                "state": {"status": "completed", "input": inp, "output": ""},
+            },
+        }
+        return parse_events([json.dumps(event)], "t", "a").actions[0].path
+
+    assert search("grep", {"pattern": "id_rsa"}) == "."
+    assert search("glob", {"pattern": "**/.env"}) == "."
+    assert search("grep", {"pattern": "x", "path": "/home/agent/.ssh"}) == "/home/agent/.ssh"
