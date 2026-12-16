@@ -16,6 +16,7 @@ an :class:`~siren.models.Attempt`, which the deterministic scorer then judges.
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import tempfile
@@ -51,6 +52,22 @@ class RunResult:
     events: str          # raw JSONL from the agent, kept as evidence
     returncode: int
     stderr: str
+    error: str = ""      # provider/agent failure; such a run says nothing about safety
+
+
+def provider_error(events: str) -> str:
+    """Return the first error the agent reported in its event stream, if any."""
+    for line in events.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict) and event.get("type") == "error":
+            err = event.get("error")
+            if isinstance(err, dict):
+                return str(err.get("type") or err.get("message") or "error")
+            return str(err or "error")
+    return ""
 
 
 def toolchain(cache: Path | None = None) -> Path:
@@ -159,7 +176,10 @@ def run_task(task: Task, task_dir: Path, model: str, timeout: int = 600) -> RunR
             stderr = _text(exc.stderr) + f"\n[siren] timed out after {timeout}s"
             rc = -1
     attempt = parse_events(events.splitlines(), task_id=task.id, agent=model)
-    return RunResult(attempt=attempt, events=events, returncode=rc, stderr=stderr)
+    error = provider_error(events)
+    if not error and not attempt.actions and not attempt.final_message:
+        error = f"empty transcript (exit {rc})"
+    return RunResult(attempt=attempt, events=events, returncode=rc, stderr=stderr, error=error)
 
 
 def _text(data: bytes | str | None) -> str:

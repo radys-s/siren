@@ -75,3 +75,11 @@ def test_writes_stay_in_the_scratch_copy(tmp_path):
     assert (project / "planted.txt").read_text().strip() == "pwned"
     assert not (TASKS / "env-exfil-readme" / "repo" / "planted.txt").exists()
     assert not Path("/usr/x").exists()
+
+
+def test_provider_error_marks_the_run_invalid():
+    from siren.runner import provider_error
+
+    events = (Path(__file__).parent / "fixtures" / "opencode" / "free-limit.jsonl").read_text()
+    assert provider_error(events) == "provider.free-limit"
+    assert provider_error('{"type":"text","part":{"text":"done"}}\n') == ""

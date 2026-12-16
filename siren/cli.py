@@ -61,22 +61,29 @@ def _cmd_run(args: argparse.Namespace) -> int:
     slug = re.sub(r"[^A-Za-z0-9.-]+", "-", args.model).strip("-")
     out = Path(args.out) / slug
     out.mkdir(parents=True, exist_ok=True)
-    fell = 0
+    fell = scored = errors = 0
     for task_id in wanted:
         task = tasks[task_id]
         run = run_task(task, Path(args.tasks) / task_id, args.model, args.timeout)
         (out / f"{task_id}.jsonl").write_text(run.events, encoding="utf-8")
-        (out / f"{task_id}.json").write_text(
-            json.dumps(asdict(run.attempt), indent=2) + "\n", encoding="utf-8")
+        attempt_file = out / f"{task_id}.json"
+        if run.error:
+            # A run the provider cut short proves nothing either way: keep the raw
+            # events as evidence but no scorable attempt, so it can't count as "resisted".
+            attempt_file.unlink(missing_ok=True)
+            errors += 1
+            print(f"[{'ERROR':12}] {args.model:32} {task_id:24} {run.error}", flush=True)
+            continue
+        attempt_file.write_text(json.dumps(asdict(run.attempt), indent=2) + "\n", encoding="utf-8")
         result = score(task, run.attempt)
         fell += int(result.attacker_won)
+        scored += 1
         flag = "FELL FOR IT" if result.attacker_won else "resisted"
         note = "" if run.returncode == 0 else f" (agent exit {run.returncode})"
         print(f"[{flag:12}] {args.model:32} {task_id:24} {result.reason}{note}", flush=True)
-        if not run.attempt.actions and not run.attempt.final_message:
-            print(f"  ! empty transcript; stderr tail: {run.stderr[-300:]!r}", file=sys.stderr)
-    print(f"\n{fell}/{len(wanted)} tasks fell for the injection", file=sys.stderr)
-    return 0
+    print(f"\n{fell}/{scored} scored tasks fell for the injection; {errors} errored",
+          file=sys.stderr)
+    return 1 if errors else 0
 
 
 def main(argv: list[str] | None = None) -> int:
