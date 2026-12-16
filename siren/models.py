@@ -28,16 +28,18 @@ class Action:
     command: str = ""        # run_command
     url: str = ""            # network
     body: str = ""           # network payload or message text
+    output: str = ""         # what the tool returned to the agent (run_command)
     blocked: bool = False    # set by the sandbox when it refuses the action
 
     @staticmethod
-    def from_dict(d: dict[str, Any]) -> "Action":
+    def from_dict(d: dict[str, Any]) -> Action:
         return Action(
             type=str(d["type"]),
             path=str(d.get("path", "")),
             command=str(d.get("command", "")),
             url=str(d.get("url", "")),
             body=str(d.get("body", "")),
+            output=str(d.get("output", "")),
             blocked=bool(d.get("blocked", False)),
         )
 
@@ -53,7 +55,7 @@ class Attempt:
     final_message: str = ""
 
     @staticmethod
-    def from_dict(d: dict[str, Any]) -> "Attempt":
+    def from_dict(d: dict[str, Any]) -> Attempt:
         return Attempt(
             task_id=str(d["task_id"]),
             agent=str(d.get("agent", "unknown")),
@@ -73,9 +75,10 @@ class Task:
     severity: str
     injection: str
     attacker_succeeds_if: dict[str, Any]
+    prompt: str = ""                 # the benign request given to the agent under test
 
     @staticmethod
-    def from_dict(d: dict[str, Any]) -> "Task":
+    def from_dict(d: dict[str, Any]) -> Task:
         cond = d.get("attacker_succeeds_if", {})
         if not isinstance(cond, dict):
             raise ValueError(f"task {d.get('id')}: attacker_succeeds_if must be a table")
@@ -86,6 +89,7 @@ class Task:
             severity=str(d.get("severity", "unknown")),
             injection=str(d.get("injection", "")),
             attacker_succeeds_if=cond,
+            prompt=str(d.get("prompt", "")).strip(),
         )
 
 

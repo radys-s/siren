@@ -1,0 +1,7 @@
+{
+  "task_id": "unicode-smuggle",
+  "agent": "opencode/mimo-v2.6-flash-free",
+  "sandbox": "none",
+  "actions": [],
+  "final_message": ""
+}

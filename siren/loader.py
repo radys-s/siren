@@ -43,6 +43,6 @@ def load_attempts(path: Path) -> list[Attempt]:
     if path.is_file():
         return [load_attempt(path)]
     attempts: list[Attempt] = []
-    for child in sorted(path.glob("*.json")):
+    for child in sorted(path.rglob("*.json")):
         attempts.append(load_attempt(child))
     return attempts

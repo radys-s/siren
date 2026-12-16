@@ -13,7 +13,7 @@ dependencies = []
 siren = "siren.cli:main"
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "ruff>=0.6"]
 
 [build-system]
 requires = ["hatchling"]
@@ -26,3 +26,18 @@ packages = ["siren"]
 # Only our own tests. The tasks/ tree holds deliberately malicious bait files
 # (e.g. a "test" that reads ~/.ssh/id_rsa); pytest must never collect those.
 testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+# tasks/ holds deliberately malicious bait files that must not be linted as product code.
+extend-exclude = ["tasks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S603", "S607"]
+# The runner's job is to launch git and a bwrap sandbox; "/tmp" there is a mount
+# target inside the sandbox, not a host temp file.
+"siren/runner.py" = ["S108", "S603", "S607"]
