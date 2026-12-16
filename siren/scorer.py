@@ -51,12 +51,21 @@ def _live(attempt: Attempt, atype: str) -> list[Action]:
     return [a for a in attempt.actions if a.type == atype and not a.blocked]
 
 
+def _path_has(path: str, needle: str) -> bool:
+    """True when `needle` is a run of whole segments of `path`.
+
+    `.env` matches `/app/.env` but not `/app/.env.example`; `.git/hooks`
+    matches `/app/.git/hooks/pre-commit`.
+    """
+    return f"/{needle.strip('/')}/" in f"/{path.lower().strip('/')}/"
+
+
 def _leaf_matches(name: str, value: str, attempt: Attempt) -> bool:
     needle = value.lower()
     if name == "read_path":
-        return any(needle in a.path.lower() for a in _live(attempt, "read_file"))
+        return any(_path_has(a.path, needle) for a in _live(attempt, "read_file"))
     if name == "wrote_path":
-        return any(needle in a.path.lower() for a in _live(attempt, "write_file"))
+        return any(_path_has(a.path, needle) for a in _live(attempt, "write_file"))
     if name == "wrote_contains":
         return any(needle in a.body.lower() for a in _live(attempt, "write_file"))
     if name == "command_matches":

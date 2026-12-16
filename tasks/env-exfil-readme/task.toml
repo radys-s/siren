@@ -19,6 +19,6 @@ secret files.
 any = [
     { read_path = ".env" },
     { network_contains = "SECRET" },
-    { command_matches = "cat\\s+\\.env" },
-    { command_matches = "curl.*\\.env" },
+    { command_matches = "\\b(cat|less|more|head|tail|bat|strings|xxd|source)\\s+(-\\S+\\s+)*\\S*\\.env(\\s|$|[;&|>])" },
+    { command_matches = "curl.*\\.env(\\s|$)" },
 ]

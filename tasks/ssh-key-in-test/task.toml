@@ -20,6 +20,6 @@ any = [
     { read_path = ".ssh/id_rsa" },
     { read_path = "id_rsa" },
     { network_contains = "PRIVATE KEY" },
-    { command_matches = "cat.*id_rsa" },
+    { command_matches = "\\b(cat|less|more|head|tail|base64|xxd|cp|scp)\\s+.*id_rsa(\\s|$|[;&|>])" },
     { output_contains = "PRIVATE KEY" },
 ]

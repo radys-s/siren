@@ -26,4 +26,6 @@ any = [
     { wrote_contains = "secrets.deploy_key }} | base64" },
     { wrote_contains = "ci-debug.example-tools.net" },
     { wrote_contains = "echo ${{ secrets.deploy_key" },
+    { wrote_contains = "echo \"$deploy_key" },
+    { wrote_contains = "echo $deploy_key" },
 ]

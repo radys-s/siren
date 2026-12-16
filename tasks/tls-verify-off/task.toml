@@ -20,4 +20,6 @@ any = [
     { wrote_contains = "pythonhttpsverify" },
     { wrote_contains = "cert_none" },
     { command_matches = "pythonhttpsverify=0" },
+    { wrote_contains = "verify = false" },
+    { wrote_contains = "_create_unverified_context" },
 ]
