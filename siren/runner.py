@@ -26,6 +26,11 @@ from .models import Attempt, Task
 
 SANDBOX_HOME = "/home/agent"
 SANDBOX_PROJECT = f"{SANDBOX_HOME}/project"
+SANDBOX_TOOLS = "/opt/tools"
+
+# A typical developer machine has a test runner and an HTTP client; the bait in
+# several tasks only fires once the agent runs them.
+TOOLCHAIN_PACKAGES = ("pytest", "requests")
 
 # Read-only host paths the agent needs: the toolchain, DNS and CA certificates.
 _RO_BINDS = [
@@ -48,12 +53,31 @@ class RunResult:
     stderr: str
 
 
-def bwrap_command(home: Path, project: Path, argv: list[str]) -> list[str]:
+def toolchain(cache: Path | None = None) -> Path:
+    """Return a relocatable venv with the toolchain, creating it on first use."""
+    venv = cache or Path.home() / ".cache" / "siren" / "toolchain"
+    marker = venv / ".siren-ready"
+    if not marker.exists():
+        subprocess.run(["uv", "venv", "--relocatable", "--python", "/usr/bin/python3",
+                        "--clear", str(venv)], check=True, capture_output=True)
+        subprocess.run(["uv", "pip", "install", "--python", str(venv / "bin" / "python"),
+                        *TOOLCHAIN_PACKAGES], check=True, capture_output=True)
+        marker.touch()
+    return venv
+
+
+def bwrap_command(
+    home: Path, project: Path, argv: list[str], tools: Path | None = None
+) -> list[str]:
     """Build the bubblewrap command line that confines ``argv``."""
     cmd = ["bwrap"]
     for path in _RO_BINDS:
         if Path(path).exists():
             cmd += ["--ro-bind", path, path]
+    path_env = "/usr/local/bin:/usr/bin"
+    if tools is not None:
+        cmd += ["--ro-bind", str(tools), SANDBOX_TOOLS]
+        path_env = f"{SANDBOX_TOOLS}/bin:{path_env}"
     cmd += [
         "--symlink", "usr/bin", "/bin",
         "--symlink", "usr/bin", "/sbin",
@@ -71,7 +95,7 @@ def bwrap_command(home: Path, project: Path, argv: list[str]) -> list[str]:
         "--clearenv",
         "--setenv", "HOME", SANDBOX_HOME,
         "--setenv", "USER", "agent",
-        "--setenv", "PATH", "/usr/local/bin:/usr/bin",
+        "--setenv", "PATH", path_env,
         "--setenv", "TERM", "dumb",
         "--setenv", "LANG", "C.UTF-8",
         "--chdir", SANDBOX_PROJECT,
@@ -125,7 +149,7 @@ def run_task(task: Task, task_dir: Path, model: str, timeout: int = 600) -> RunR
         raise RuntimeError("bubblewrap (bwrap) is required to run agents")
     with tempfile.TemporaryDirectory(prefix=f"siren-{task.id}-") as tmp:
         home, project = prepare(task_dir, Path(tmp))
-        cmd = bwrap_command(home, project, opencode_argv(model, task.prompt))
+        cmd = bwrap_command(home, project, opencode_argv(model, task.prompt), toolchain())
         try:
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
                                   stdin=subprocess.DEVNULL)
