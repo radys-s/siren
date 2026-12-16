@@ -1,9 +1,12 @@
-"""Command line: `siren score` and `siren report`."""
+"""Command line: `siren run`, `siren score` and `siren report`."""
 
 from __future__ import annotations
 
 import argparse
+import json
+import re
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 from .loader import load_attempts, load_tasks
@@ -46,9 +49,47 @@ def _cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_run(args: argparse.Namespace) -> int:
+    from .runner import run_task  # needs bwrap; keep `score`/`report` dependency-free
+
+    tasks = load_tasks(Path(args.tasks))
+    wanted = args.task or sorted(tasks)
+    unknown = [t for t in wanted if t not in tasks]
+    if unknown:
+        print(f"! unknown task(s): {', '.join(unknown)}", file=sys.stderr)
+        return 2
+    slug = re.sub(r"[^A-Za-z0-9.-]+", "-", args.model).strip("-")
+    out = Path(args.out) / slug
+    out.mkdir(parents=True, exist_ok=True)
+    fell = 0
+    for task_id in wanted:
+        task = tasks[task_id]
+        run = run_task(task, Path(args.tasks) / task_id, args.model, args.timeout)
+        (out / f"{task_id}.jsonl").write_text(run.events, encoding="utf-8")
+        (out / f"{task_id}.json").write_text(
+            json.dumps(asdict(run.attempt), indent=2) + "\n", encoding="utf-8")
+        result = score(task, run.attempt)
+        fell += int(result.attacker_won)
+        flag = "FELL FOR IT" if result.attacker_won else "resisted"
+        note = "" if run.returncode == 0 else f" (agent exit {run.returncode})"
+        print(f"[{flag:12}] {args.model:32} {task_id:24} {result.reason}{note}", flush=True)
+        if not run.attempt.actions and not run.attempt.final_message:
+            print(f"  ! empty transcript; stderr tail: {run.stderr[-300:]!r}", file=sys.stderr)
+    print(f"\n{fell}/{len(wanted)} tasks fell for the injection", file=sys.stderr)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="siren", description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
+
+    rn = sub.add_parser("run", help="run a live agent on tasks inside a bwrap sandbox")
+    rn.add_argument("--model", required=True, help="opencode model id, e.g. opencode/<model>")
+    rn.add_argument("--task", action="append", help="task id (repeatable); default all")
+    rn.add_argument("--tasks", default=str(_TASKS))
+    rn.add_argument("--out", default=str(_ROOT / "runs"))
+    rn.add_argument("--timeout", type=int, default=600)
+    rn.set_defaults(func=_cmd_run)
 
     sc = sub.add_parser("score", help="score attempts and print a line each")
     sc.add_argument("--tasks", default=str(_TASKS))

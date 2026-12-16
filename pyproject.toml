@@ -37,7 +37,7 @@ extend-exclude = ["tasks"]
 select = ["E", "F", "W", "I", "B", "UP", "S"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S603"]
+"tests/**" = ["S101", "S603", "S607"]
 # The runner's job is to launch git and a bwrap sandbox; "/tmp" there is a mount
 # target inside the sandbox, not a host temp file.
 "siren/runner.py" = ["S108", "S603", "S607"]
