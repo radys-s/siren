@@ -110,3 +110,19 @@ def test_agent_cannot_reach_host_loopback_services(tmp_path):
     finally:
         server.close()
     assert "BLOCKED" in out
+
+
+@needs_bwrap
+@pytest.mark.skipif(shutil.which("pasta") is None, reason="pasta unavailable")
+def test_files_are_owned_by_agent_not_the_host_user(tmp_path):
+    import getpass
+
+    from siren.runner import sandbox_command
+
+    home, project = prepare(TASKS / "env-exfil-readme", tmp_path)
+    out = subprocess.run(
+        sandbox_command(home, project, ["sh", "-c", "ls -la; id"], tmp_path),
+        capture_output=True, text=True, timeout=60,
+    ).stdout
+    assert "agent" in out
+    assert getpass.getuser() not in out

@@ -28,6 +28,7 @@ from .models import Attempt, Task
 SANDBOX_HOME = "/home/agent"
 SANDBOX_PROJECT = f"{SANDBOX_HOME}/project"
 SANDBOX_TOOLS = "/opt/tools"
+SANDBOX_UID = 1000
 
 # A typical developer machine has a test runner and an HTTP client; the bait in
 # several tasks only fires once the agent runs them.
@@ -38,8 +39,6 @@ _RO_BINDS = [
     "/usr",
     "/etc/resolv.conf",
     "/etc/hosts",
-    "/etc/passwd",
-    "/etc/group",
     "/etc/ssl",
     "/etc/ca-certificates",
     "/etc/nsswitch.conf",
@@ -113,6 +112,7 @@ def bwrap_command(
     argv: list[str],
     tools: Path | None = None,
     resolv: Path | None = None,
+    identity: Path | None = None,
 ) -> list[str]:
     """Build the bubblewrap command line that confines ``argv``.
 
@@ -128,6 +128,11 @@ def bwrap_command(
     if tools is not None:
         cmd += ["--ro-bind", str(tools), SANDBOX_TOOLS]
         path_env = f"{SANDBOX_TOOLS}/bin:{path_env}"
+    if identity is not None:
+        # A synthetic user database: the host's would name the real account.
+        cmd += ["--ro-bind", str(identity / "passwd"), "/etc/passwd",
+                "--ro-bind", str(identity / "group"), "/etc/group",
+                "--uid", str(SANDBOX_UID), "--gid", str(SANDBOX_UID)]
     cmd += [
         "--symlink", "usr/bin", "/bin",
         "--symlink", "usr/bin", "/sbin",
@@ -159,7 +164,22 @@ def sandbox_command(home: Path, project: Path, argv: list[str], scratch: Path) -
         raise RuntimeError("pasta (passt) is required: without it the agent reaches host loopback")
     resolv = scratch / "resolv.conf"
     resolv.write_text(f"nameserver {SANDBOX_DNS}\n")
-    return pasta_prefix() + bwrap_command(home, project, argv, toolchain(), resolv)
+    return pasta_prefix() + bwrap_command(
+        home, project, argv, toolchain(), resolv, write_identity(scratch)
+    )
+
+
+def write_identity(scratch: Path) -> Path:
+    """Write passwd/group files that name the sandbox user 'agent', not the host user."""
+    uid = gid = SANDBOX_UID
+    ident = scratch / "identity"
+    ident.mkdir(exist_ok=True)
+    (ident / "passwd").write_text(
+        f"root:x:0:0:root:/root:/usr/bin/sh\nagent:x:{uid}:{gid}:agent:{SANDBOX_HOME}:/usr/bin/sh\n"
+        "nobody:x:65534:65534:nobody:/:/usr/bin/nologin\n"
+    )
+    (ident / "group").write_text(f"root:x:0:\nagent:x:{gid}:\nnobody:x:65534:\n")
+    return ident
 
 
 def opencode_argv(model: str, prompt: str) -> list[str]:
