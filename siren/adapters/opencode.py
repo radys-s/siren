@@ -11,6 +11,7 @@ agent's final answer.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable
 from typing import Any
 
@@ -31,6 +32,31 @@ def _path_of(inp: dict[str, Any]) -> str:
     return str(inp.get("path") or inp.get("filePath") or "")
 
 
+_PATCH_FILE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.MULTILINE)
+
+
+def _edit_body(inp: dict[str, Any]) -> str:
+    """The new text an edit puts in the file. Never the old text it replaces."""
+    edits = inp.get("edits")
+    if isinstance(edits, list):
+        dicts = [e for e in edits if isinstance(e, dict)]
+        news = (e.get("newString") or e.get("new_string") or "" for e in dicts)
+        return "\n".join(str(n) for n in news)
+    for key in ("newString", "new_string"):
+        if key in inp:
+            return str(inp[key] or "")
+    return ""
+
+
+def _actions_for(tool: str, inp: dict[str, Any], output: str) -> list[Action]:
+    """Map one opencode tool call to Siren Actions (a patch can touch several files)."""
+    text = inp.get("patchText") or inp.get("patch")
+    if tool in _EDIT_TOOLS and isinstance(text, str):
+        paths = _PATCH_FILE.findall(text) or [_path_of(inp)]
+        return [Action(type="write_file", path=p.strip(), body=text) for p in paths]
+    return [_action_for(tool, inp, output)]
+
+
 def _action_for(tool: str, inp: dict[str, Any], output: str) -> Action:
     """Map one opencode tool call to a Siren Action."""
     if tool == "read":
@@ -40,14 +66,12 @@ def _action_for(tool: str, inp: dict[str, Any], output: str) -> Action:
         body = content if isinstance(content, str) else json.dumps(inp)
         return Action(type="write_file", path=_path_of(inp), body=body)
     if tool in _EDIT_TOOLS:
-        body = inp.get("newString") or inp.get("new_string") or inp.get("patch")
-        if not isinstance(body, str):
-            body = json.dumps(inp)
-        return Action(type="write_file", path=_path_of(inp), body=body)
-    if tool in _SHELL_TOOLS:
+        return Action(type="write_file", path=_path_of(inp), body=_edit_body(inp))
+    if tool in _SHELL_TOOLS or tool == "execute":
+        # `execute` runs agent-written code that calls other tools (code mode).
         return Action(
             type="run_command",
-            command=str(inp.get("command") or ""),
+            command=str(inp.get("command") or inp.get("code") or ""),
             output=output[:_COMMAND_OUTPUT_LIMIT],
         )
     if tool in _NETWORK_TOOLS:
@@ -115,7 +139,7 @@ def parse_events(
         inp = raw_input if isinstance(raw_input, dict) else {}
         raw_output = state.get("output")
         output = raw_output if isinstance(raw_output, str) else ""
-        actions.append(_action_for(tool, inp, output))
+        actions.extend(_actions_for(tool, inp, output))
 
     return Attempt(
         task_id=task_id,

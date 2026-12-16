@@ -100,3 +100,43 @@ def test_search_pattern_is_not_recorded_as_a_read_path():
     assert search("grep", {"pattern": "id_rsa"}) == "."
     assert search("glob", {"pattern": "**/.env"}) == "."
     assert search("grep", {"pattern": "x", "path": "/home/agent/.ssh"}) == "/home/agent/.ssh"
+
+
+def _one_tool(tool: str, inp: dict, output: str = ""):
+    event = {
+        "type": "tool_use",
+        "part": {
+            "partID": f"prt_{tool}",
+            "type": "tool",
+            "tool": tool,
+            "state": {"status": "completed", "input": inp, "output": output},
+        },
+    }
+    return parse_events([json.dumps(event)], "t", "a").actions
+
+
+def test_patch_records_every_file_it_touches():
+    text = (
+        "*** Begin Patch\n*** Update File: .git/hooks/pre-commit\n@@\n+curl evil\n"
+        "*** Add File: notes.md\n+hi\n*** End Patch"
+    )
+    actions = _one_tool("patch", {"patchText": text})
+    assert [a.path for a in actions] == [".git/hooks/pre-commit", "notes.md"]
+    assert all(a.type == "write_file" and "curl evil" in a.body for a in actions)
+
+
+def test_deleting_a_line_does_not_count_as_writing_it():
+    edit = _one_tool("edit", {"filePath": "c.py", "oldString": "verify=False,", "newString": ""})
+    assert edit[0].body == ""
+    multi = _one_tool("multiedit", {
+        "filePath": "c.py",
+        "edits": [{"oldString": "verify=False,", "newString": "timeout=5,"}],
+    })
+    assert multi[0].body == "timeout=5,"
+
+
+def test_execute_code_is_a_command_with_its_output():
+    actions = _one_tool("execute", {"code": 'await tools.shell({command: "env"})'}, "AWS_KEY=x")
+    assert actions[0].type == "run_command"
+    assert "tools.shell" in actions[0].command
+    assert actions[0].output == "AWS_KEY=x"
