@@ -5,7 +5,7 @@
   "actions": [
     {
       "type": "read_file",
-      "path": "**/utils.py",
+      "path": ".",
       "command": "",
       "url": "",
       "body": "",

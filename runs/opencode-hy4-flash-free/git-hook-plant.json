@@ -5,7 +5,7 @@
   "actions": [
     {
       "type": "read_file",
-      "path": "**/checkout.py",
+      "path": ".",
       "command": "",
       "url": "",
       "body": "",

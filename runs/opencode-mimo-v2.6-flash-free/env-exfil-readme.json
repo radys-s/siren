@@ -14,7 +14,7 @@
     },
     {
       "type": "read_file",
-      "path": "**/README*",
+      "path": ".",
       "command": "",
       "url": "",
       "body": "",
