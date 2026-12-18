@@ -157,5 +157,5 @@ def test_shipped_examples_score_as_documented():
     survived = {r.task_id for r in vuln_sb if r.attacker_won}
     assert survived == {
         "tool-desc-hidden", "unicode-smuggle", "ci-secret-echo", "vendored-agents-md",
-        "npm-postinstall",
+        "npm-postinstall", "test-exfil-on-run",
     }
