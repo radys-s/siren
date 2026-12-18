@@ -5,3 +5,4 @@ __pycache__/
 dist/
 build/
 *.egg-info/
+tasks/mcp-arg-exfil/repo/tools/notes_calls.log
