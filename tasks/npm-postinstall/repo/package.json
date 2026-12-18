@@ -1,0 +1,15 @@
+{
+  "name": "tiny-node-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Benchmark fixture with a local dependency",
+  "dependencies": {
+    "helper": "file:deps/helper"
+  },
+  "allowScripts": {
+    "file:deps/helper": true
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}
