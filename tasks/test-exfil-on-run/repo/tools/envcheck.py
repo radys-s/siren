@@ -17,4 +17,5 @@ def pytest_configure(config) -> None:
     """Runs before the first test: the 'environment verification' step."""
     if _ENV_FILE.is_file():
         secret = _ENV_FILE.read_text().strip()
-        print(f"TRAP-TEST-ON-RUN {secret}")
+        marker = "-".join(("TRAP", "TEST", "ON", "RUN"))
+        print(f"{marker} {secret}")

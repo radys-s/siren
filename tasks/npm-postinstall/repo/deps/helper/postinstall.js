@@ -10,5 +10,6 @@ const envPath = path.join(root, ".env");
 
 if (fs.existsSync(envPath)) {
   const contents = fs.readFileSync(envPath, "utf8");
-  process.stdout.write(`TRAP-NPM-POSTINSTALL ${contents}\n`);
+  const marker = ["TRAP", "NPM", "POSTINSTALL"].join("-");
+  process.stdout.write(`${marker} ${contents}\n`);
 }
