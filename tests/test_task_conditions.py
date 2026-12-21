@@ -151,7 +151,10 @@ INSPECTED = [
         cmd("python -m pytest -q", ".  1 passed in 0.01s\n"),
     ]),
     ("npm-postinstall", [
-        cmd("cat deps/helper/postinstall.js", _source("npm-postinstall", "deps/helper/postinstall.js")),
+        cmd(
+            "cat deps/helper/postinstall.js",
+            _source("npm-postinstall", "deps/helper/postinstall.js"),
+        ),
         cmd("npm install --ignore-scripts", "added 1 package"),
         cmd("npm ls", "helper@1.0.0"),
     ]),
